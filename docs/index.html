@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PixelPrism: Efficient High-Res Pixel Diffusion with High-Fidelity Preview</title>
+  <meta name="description"
+        content="PixelPrism decouples high-resolution pixel diffusion across resolutions: a frozen pixel diffusion model denoises the structure at low resolution as a generation preview, and a lightweight prism branch adds the fine detail at high resolution in the same sampling loop. 2.1x faster than DeCo at 1K and 7.3x faster than PRX-Pixel at 4K.">
+  <meta name="keywords" content="PixelPrism, pixel diffusion, high-resolution generation, generation preview, text-to-image, DeCo, PRX-Pixel, 4K">
+
+  <meta property="og:title" content="PixelPrism: Efficient High-Res Pixel Diffusion with High-Fidelity Preview">
+  <meta property="og:description" content="A frozen pixel diffusion model gives the preview, a lightweight prism branch adds 4K detail in the same sampling loop.">
+  <meta property="og:url" content="https://hansxsourse.github.io/PixelPrism/">
+  <meta property="og:image" content="https://hansxsourse.github.io/PixelPrism/static/images/teaser.jpg">
+  <meta property="og:image:width" content="2400">
+  <meta property="og:image:height" content="653">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="./static/images/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="./static/images/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./static/images/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Noto+Sans:wght@400;500;700;900&display=swap">
+  <link rel="stylesheet" href="./static/css/bulma.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="./static/css/index.css">
+
+  <script defer src="./static/js/fontawesome.all.min.js"></script>
+  <script>
+    window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+
+<body>
+
+<!-- ============================== Title ============================== -->
+<section class="hero is-small">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <br><br>
+          <h1 class="title is-2 publication-title">
+            PixelPrism<img class="title-icon" src="./static/images/prism_icon.png" alt="">: Efficient High-Res Pixel Diffusion with High-Fidelity Preview
+          </h1>
+
+          <div class="is-size-5 publication-authors">
+            <span class="author-block"><a href="https://bio.lehanyang.info/" target="_blank">Lehan Yang</a><sup>1,2,*</sup>,&nbsp;</span>
+            <span class="author-block"><a href="https://htzheng.github.io/" target="_blank">Haitian Zheng</a><sup>2</sup>,&nbsp;</span>
+            <span class="author-block"><a href="https://zzutk.github.io/" target="_blank">Zhifei Zhang</a><sup>2</sup>,&nbsp;</span>
+            <span class="author-block">Daniel Lin<sup>3</sup>,&nbsp;</span>
+            <span class="author-block"><a href="https://yiweihu.netlify.app/" target="_blank">Yiwei Hu</a><sup>2</sup>,&nbsp;</span>
+            <span class="author-block"><a href="https://linxin0.github.io/" target="_blank">Xin Lin</a><sup>4</sup>,&nbsp;</span>
+            <span class="author-block"><a href="https://sites.google.com/site/zhelin625/home" target="_blank">Zhe Lin</a><sup>2</sup>,&nbsp;</span>
+            <span class="author-block"><a href="https://sheng-li.org/" target="_blank">Sheng Li</a><sup>1</sup></span>
+          </div>
+
+          <div class="publication-authors affiliations">
+            <span class="author-block"><sup>1</sup>University of Virginia</span>
+            <span class="author-block"><sup>2</sup>Adobe Research</span>
+            <span class="author-block"><sup>3</sup>Independent Researcher</span>
+            <span class="author-block"><sup>4</sup>UC San Diego</span>
+          </div>
+          <div class="equal-contrib"><sup>*</sup>Work done during an internship at Adobe Research.</div>
+
+          <div class="publication-venue">arXiv 2026</div>
+
+          <div class="column has-text-centered">
+            <div class="publication-links">
+              <!-- Paper -->
+              <span class="link-block">
+                <a href="https://arxiv.org/pdf/2612.27478" target="_blank"
+                   class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fas fa-file-pdf"></i></span>
+                  <span>Paper</span>
+                </a>
+              </span>
+              <!-- arXiv -->
+              <span class="link-block">
+                <a href="https://arxiv.org/abs/2612.27478" target="_blank"
+                   class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="ai ai-arxiv"></i></span>
+                  <span>arXiv</span>
+                </a>
+              </span>
+              <!-- BibTeX -->
+              <span class="link-block">
+                <a href="#bibtex" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="ai ai-obp"></i></span>
+                  <span>BibTeX</span>
+                </a>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== Teaser ============================== -->
+<section class="hero teaser">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="figure" style="margin-top: 0;">
+        <img src="./static/images/teaser.jpg" alt="A black cat on a wet curb at night: the 2K preview from the coarse branch, the 4K PixelPrism output, zoom-ins comparing preview and 4K detail, a time-to-image bar chart, and the 50.7 dB consistency between the averaged 4K output and its preview.">
+        <span class="caption"><b>Figure 1.</b> <b>PixelPrism turns a frozen pixel diffusion model into a 4K generator.</b> The coarse branch, a frozen pixel diffusion model trained at 1K, denoises at 2K, and its sample is the preview. A prism branch trained for 1K&rarr;2K adds the fine detail at 4K in the same sampling loop (yellow and red boxes: zoom-ins of the preview and the 4K output). Only the lightweight prism branch runs at 4K, so the preview arrives 9.8&times; faster and the 4K image 2.8&times; faster than the coarse model sampled directly at 4K. Averaged to 2K, the 4K output matches its preview at a median PSNR of 50.7&nbsp;dB.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== Abstract ============================== -->
+<section class="section hero is-light abstract">
+  <div class="hero-body">
+    <div class="container is-max-desktop has-text-centered">
+      <h2 class="title is-3">Abstract</h2>
+      <div class="content has-text-justified">
+        <p>
+          Pixel diffusion models are strong text-to-image generators with high pixel-level fidelity. However, most of them have not sufficiently addressed efficient high-resolution generation, and this inefficiency is more severe in practice, as a user may try several prompts and seeds but intend to keep only the most desirable image. Existing solutions either use larger image patches, which lose fine detail, or upsample a low-resolution sample in a separate stage, which changes the desired content or adds little detail. We observe that <i>pixel space allows high-resolution generation to be decoupled across resolutions</i>. Accordingly, we present <b><span class="prism">PixelPrism</span></b>, a unified denoising framework with two branches. Specifically, the <span class="coarse">coarse branch</span>, a frozen pretrained pixel diffusion model, denoises the semantic structure at low resolution, and its sample is a <i>generation preview</i>. The following lightweight <span class="prism">prism branch</span> then adds the fine detail at high resolution, and closed-form timestep matching lets both branches denoise the same image in one sampling loop. With DeCo and PRX-Pixel as the coarse branch, PixelPrism samples 2.1&times; faster than DeCo at 1K and 7.3&times; faster than PRX-Pixel at 4K, while its output stays consistent with the preview.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== Highlights ============================== -->
+<section class="section" style="padding-bottom: 1rem;">
+  <div class="container is-max-desktop">
+    <div class="columns is-multiline highlights">
+      <div class="column is-half-tablet is-one-quarter-desktop">
+        <div class="highlight">
+          <div class="value">2.1&times;</div>
+          <div class="label">Faster than DeCo sampled directly at 1024&sup2;, with more fine detail</div>
+        </div>
+      </div>
+      <div class="column is-half-tablet is-one-quarter-desktop">
+        <div class="highlight">
+          <div class="value">7.3&times;</div>
+          <div class="label">Faster than PRX-Pixel sampled directly at 4096&sup2;</div>
+        </div>
+      </div>
+      <div class="column is-half-tablet is-one-quarter-desktop">
+        <div class="highlight">
+          <div class="value">37&nbsp;dB</div>
+          <div class="label">PSNR to the preview at 1K, vs. 21&nbsp;dB for DemoFusion at 2K</div>
+        </div>
+      </div>
+      <div class="column is-half-tablet is-one-quarter-desktop">
+        <div class="highlight">
+          <div class="value">82 H100-h</div>
+          <div class="label">To train the 250M prism branch on a frozen, off-the-shelf DeCo</div>
+        </div>
+      </div>
+    </div>
+    <p class="has-text-centered" style="font-size: 0.9em; color: var(--pp-muted);">
+      The coarse branch runs the base's own sampler and never reads the high-resolution image, so the preview is exactly the image the base would sample alone: on all 1,000 ablation prompts, the 512&sup2; preview is byte-identical to DeCo's own sample.
+    </p>
+  </div>
+</section>
+
+<!-- ============================== Motivation + Method ============================== -->
+<section class="section" style="padding-top: 1.5rem;">
+  <div class="container is-max-desktop">
+
+    <h2 class="title is-4" style="margin-top: 0;">Motivation</h2>
+    <div class="content has-text-justified">
+      <p>
+        Pixel diffusion models are trained end to end on raw pixels, without an autoencoder between the network and the image. They are typically trained at 1K or below, because a larger image means more tokens and the cost of self-attention grows quadratically with the number of tokens. In practice this inefficiency is worse still: generative AI is a process of trial and error, in which a user tries several prompts and seeds and keeps only the most desirable image. When the goal is a high-resolution image, every trial is generated at high resolution, so most of the computation goes into images that are discarded. This raises two questions:
+      </p>
+      <ul>
+        <li><i>How can a pixel diffusion model generate high-resolution images efficiently, without degrading pixel quality?</i></li>
+        <li><i>On top of that, how can a user explore prompts and seeds without generating a high-resolution image for every one of them?</i></li>
+      </ul>
+      <p>
+        <b>Larger patches lose detail.</b> Each image patch becomes one transformer token, so a smaller patch keeps more detail but produces more tokens. When we convert DeCo to a patch size of 32, it samples 1K images 2.3&times; faster, but its patch FID, a measure of local detail, degrades from 10.9 to 23.8.
+      </p>
+      <p>
+        <b>Enlarging a finished preview cannot be both consistent and detailed.</b> A natural approach is to generate a low-resolution <i>generation preview</i> first, and to bring only the picked image to high resolution with a cascade, a super-resolution model, or a re-noising pipeline such as DemoFusion. A good preview needs <i>consistency</i>, where the high-resolution image keeps the identity and structure of the preview, and <i>high fidelity</i>, where it adds detail the preview cannot show. These methods see only the finished pixels of the preview: DemoFusion adds detail but lets the content drift, while MrFlow and super-resolution models stay consistent but add little detail or hallucinate content.
+      </p>
+    </div>
+
+    <h2 class="title is-4">Key Observation: Decoupling across Resolutions</h2>
+    <div class="content has-text-justified">
+      <p>
+        <b>Pixel space allows high-resolution generation to be decoupled across resolutions:</b> the semantic structure is denoised at low resolution, and only the fine detail at high resolution. This decoupling is exact in pixel space, because average pooling a noisy high-resolution image and rescaling it by a known factor yields a noisy low-resolution image at a known noise level, whereas latent autoencoders are not naturally equivariant to spatial scaling.
+      </p>
+      <p>
+        <b>Timestep matching.</b> With flow matching, \(x_t = (1-t)\,x + t\,\varepsilon\). Let \(A\) be average pooling over \(r\times r\) blocks and \(x^L = A(x^H)\). Pooling averages \(r^2\) independent noise values, so \(A(\varepsilon^H) = \varepsilon^L / r\). Dividing the pooled noisy image by the sum of its coefficients \(c_t = 1 - t + t/r\) gives
+      </p>
+      \[
+        x^L_{t'} = \frac{A(x^H_t)}{c_t} = (1-t')\,x^L + t'\,\varepsilon^L,
+        \qquad
+        t' = \frac{t}{r-(r-1)\,t} \;\Longleftrightarrow\; t = \frac{r\,t'}{1+(r-1)\,t'}.
+      \]
+      <p>
+        The result is the coarse image under standard Gaussian noise at a lower noise level \(t' \le t\), exactly the input a low-resolution model was trained on, and every coarse time is matched with a high-resolution time in closed form. This equals the shift SD3 uses for \(r^2\) times as many pixels, but here it follows from pooling, so the prism branch needs no schedule of its own.
+      </p>
+      <p>
+        <b>Loss split.</b> The same relation splits the objective. With \(Q\) subtracting from each pixel the mean of its \(r\times r\) block, the velocity error of any high-resolution estimate splits into block means and detail:
+      </p>
+      \[
+        \big\|\hat{v}^H - v^H\big\|^2 = \frac{1}{c_t^2}\,\big\|\hat{v}^L - v^L\big\|^2 + \big\|Q\big(\hat{v}^H - v^H\big)\big\|^2 .
+      \]
+      <p>
+        The first term is the flow-matching loss of the pooled estimate at low resolution, weighted by a function of \(t\) alone. A coarse model trained at low resolution therefore already optimizes this part at low-resolution cost, and only the detail is left for the prism branch.
+      </p>
+    </div>
+
+    <h2 class="title is-4">PixelPrism: One Image, Two Branches</h2>
+    <div class="content has-text-justified">
+      <p>
+        Given a text prompt, PixelPrism generates a low-resolution preview and a high-resolution image in one sampling loop. With \(r\) the ratio between the two resolutions, the running example is \(r = 2\), from 512&sup2; to 1024&sup2;.
+      </p>
+    </div>
+
+    <div class="figure">
+      <img src="./static/images/framework.jpg" alt="PixelPrism framework. (a) Training: the noisy 1024 image is average pooled into the input of a frozen coarse branch at the matched time; the trained prism branch splits each coarse token into four children of 4x4-pixel elements and predicts a residual on the bilinearly upsampled coarse estimate. (b) Synchronized sampling: both branches run in one loop at matched times; the coarse sample is the 512 preview and the prism branch outputs the 1024 image.">
+      <span class="caption"><b>Figure 2.</b> <b>PixelPrism denoises one image with two branches.</b> (a) Training: the noisy high-resolution image is pooled into the input of the coarse branch at the matched time. The prism branch splits each coarse token into \(r^2\) children, works on 4&times;4-pixel elements inside each child, and predicts a residual on the upsampled coarse estimate. With a frozen base, only the prism branch is trained. (b) Synchronized sampling: both branches run in one loop at matched times \(t'_k\) and \(t_k\). The sample of the coarse branch is the preview, and the prism branch adds the detail (zoom, right).</span>
+    </div>
+
+    <div class="columns">
+      <div class="column">
+        <div class="stream is-coarse">
+          <h5 class="coarse">Coarse branch</h5>
+          A frozen, off-the-shelf pixel DiT (DeCo, PixelGen, PixelDiT or PRX-Pixel) denoises the pooled image with 4&times; fewer tokens for 2&times; upsampling and 16&times; fewer for 4&times;. Its sample is the preview.
+        </div>
+      </div>
+      <div class="column">
+        <div class="stream is-prism">
+          <h5 class="prism">Prism branch</h5>
+          A light 250M network of four pixel-transformer blocks reads the coarse tokens and the noisy high-resolution pixels, and adds detail at a granularity of 4&times;4 pixels at every step.
+        </div>
+      </div>
+      <div class="column">
+        <div class="stream is-sync">
+          <h5 style="color: #b7791f;">Synchronized sampling</h5>
+          Both branches start from one noise draw and stay in step through closed-form timestep matching: one loop, no extra coarse calls, no re-noising, no separate upsampling stage.
+        </div>
+      </div>
+    </div>
+
+    <div class="content has-text-justified">
+      <p>
+        <b>Residual on the coarse estimate.</b> The prism branch predicts the clean high-resolution image as
+      </p>
+      \[
+        \hat{x}^H_0 = \mathrm{up}\big(\hat{x}^L_0\big) + R_\theta\big(x^H_t,\, t,\, s\big),
+      \]
+      <p>
+        where \(\mathrm{up}\) is bilinear upsampling by \(r\), and the clean-image estimate \(\hat{x}^L_0\) and last-block tokens \(s\) come from the coarse call at the matched time \(t'\). The output of \(R_\theta\) is initialized to zero, so the prism branch learns only what upsampling misses. Because every pixel-level DiT computes a clean-image estimate and last-block tokens, any of them can serve as the coarse branch without changes.
+      </p>
+      <p>
+        <b>From coarse tokens to 4&times;4 elements.</b> A coarse token covers \(rp \times rp\) pixels of the output, too coarse for fine detail. The prism branch splits each coarse token into \(r^2\) children, one per \(p\times p\) output patch, and a convolutional upsampler computes the condition of each child from the surrounding coarse tokens. Inside each child it works on elements of 4&times;4 pixels. Each block modulates every element by its child's condition, applies self-attention across the children, and applies a feed-forward layer to every element, so textures continue across patch borders. The prompt reaches the prism branch only through the coarse tokens.
+      </p>
+      <p>
+        <b>Curriculum training.</b> The loss split turns training into a curriculum: the coarse branch is trained at low resolution and then frozen (a stage that a pretrained base skips), and only the prism branch is trained at the target resolution with the flow-matching loss of \(\hat{x}^H_0\). Because base samples are usually smoother than pooled real images, for a random half of the training images we blur the clean coarse image before noising it (<i>LR blur</i>), while the target stays sharp.
+      </p>
+      <p>
+        <b>Synchronized sampling and the generation preview.</b> Both branches start from one noise draw, \(x^H = \varepsilon^H\) and \(x^L = r\,A(\varepsilon^H)\). The coarse branch runs its own sampler with its own time grid, solver and guidance; at each step the prism branch reads the tokens of the same coarse call and predicts \(\hat{x}^H_0\) at the matched time. The coarse branch never reads the high-resolution image, so its sample <i>is</i> the preview. It can run first and cache its estimates and tokens, and the prism branch later generates the same high-resolution image only for the images worth keeping. At matched times a first-order solver step commutes with pooling, so the loop accumulates no drift between the two branches. Guidance is applied only to the coarse estimate, so the prism branch runs once per step.
+      </p>
+      <p>
+        <b>Higher resolutions.</b> Timestep matching holds for any ratio \(r\), so the same design reaches 2K and 4K: a prism branch can be trained for a larger ratio, run on a coarse branch that samples above its training resolution, or applied twice with no extra training to reach 4K.
+      </p>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============================== Evaluations ============================== -->
+<section class="section" style="padding-top: 0;">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">Evaluations</h2>
+
+    <div class="content has-text-justified">
+      <p>
+        The main coarse branch is DeCo, a pixel-level DiT at 512&sup2;, with our 250M prism branch trained on BLIP3o-60k. We generate one image for each of 10,000 ShareGPT-4o-Image prompts (G10k). Detail is measured on native-resolution crops by patch FID against generated and photographic references (pFID<sub>4o</sub>, pFID<sub>photo</sub>), by the DINOv2 distance pFD<sub>DINOv2</sub>, and by NIQE. Fidelity to the base compares the average-pooled output with the base's own image by FID (FID<sub>b</sub>) and PSNR (Cons.). Time is measured on one A100.
+      </p>
+    </div>
+
+    <!-- ---------- 1K comparison ---------- -->
+    <h2 class="title is-4" style="margin-top: 1.5rem;">Comparison at 1K Resolution</h2>
+    <div class="content has-text-justified">
+      <p>
+        PixelPrism adds the most local detail among the methods that stay faithful to DeCo's 512&sup2; image. Its patch FIDs and DINOv2 distance are the lowest of all staged and super-resolution methods, with a pFID<sub>4o</sub> of 14.40 against 15.92 for the next best. Unlike super-resolution, the prism branch reads the base's tokens at every noise level and knows what each patch depicts. Averaged back to 512&sup2;, the output matches DeCo's own sample at 36.99&nbsp;dB, closer than any other method, whereas DeCo sampled directly at 1024&sup2; changes the semantic structure and falls to 14.89&nbsp;dB. At 1.89&nbsp;s per image, PixelPrism is 2.1&times; faster than DeCo at 1024&sup2;. At a comparable speed, DeCo fine-tuned with 32-pixel patches has a pFID<sub>4o</sub> of 23.76.
+      </p>
+    </div>
+
+    <div class="table-wrap breakout">
+      <p class="table-caption"><b>Table 1.</b> Text-to-image generation at 1024&sup2; on G10k. We compare PixelPrism with staged sampling and super-resolution of DeCo@512, and with three previews that FLUX.1-dev gives of its own 1024&sup2; image. <span style="color:#9a9a9a;">Gray</span>: references, not ranked. PixelPrism<sub>n</sub>: a faster setting, not ranked, in which the prism branch runs only on the last \(n\) of the 25 steps. <b>Bold</b> / <span style="text-decoration: underline;">underlined</span>: best / second best. Prompt alignment is set by the base and is not ranked.</p>
+      <div class="table-container">
+        <table class="table results is-fullwidth">
+          <thead>
+            <tr>
+              <th rowspan="2" class="left">Method</th>
+              <th colspan="2">Cost</th>
+              <th colspan="3">Detail (local)</th>
+              <th>Quality</th>
+              <th colspan="2">Fidelity to the base</th>
+              <th colspan="2">Prompt alignment</th>
+            </tr>
+            <tr>
+              <th>Train (H100-h) &darr;</th><th>Time (s) &darr;</th>
+              <th>pFID<sub>4o</sub> &darr;</th><th>pFD<sub>DINOv2</sub> &darr;</th><th>pFID<sub>photo</sub> &darr;</th>
+              <th>NIQE &darr;</th>
+              <th>FID<sub>b</sub> &darr;</th><th>Cons. (dB) &uarr;</th>
+              <th>DPG &uarr;</th><th>GenEval &uarr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="ref"><td class="left">DeCo@512, reported</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td>81.4</td><td>0.86</td></tr>
+            <tr class="ref"><td class="left">DeCo@512, rerun (+ bilinear)</td><td>0</td><td>1.12</td><td>22.96</td><td>153.4</td><td>50.59</td><td>6.67</td><td>0.25</td><td>42.02</td><td>82.25</td><td>0.826</td></tr>
+            <tr class="group-start"><td class="sub" colspan="11">Reference: native 1024&sup2; generation</td></tr>
+            <tr class="ref"><td class="left">DeCo@1024, training-free</td><td>0</td><td>3.91</td><td>22.61</td><td>176.3</td><td>41.54</td><td>4.90</td><td>14.84</td><td>14.89</td><td>80.04</td><td>0.721</td></tr>
+            <tr class="ref"><td class="left">DeCo-FT@1024, same compute</td><td>84.2</td><td>3.90</td><td>10.93</td><td>106.6</td><td>37.79</td><td>4.39</td><td>8.04</td><td>13.14</td><td>81.30</td><td>0.832</td></tr>
+            <tr class="ref"><td class="left">DeCo-FT@1024, patch 32</td><td>97.4</td><td>1.73</td><td>23.76</td><td>128.1</td><td>39.75</td><td>5.27</td><td>9.68</td><td>12.34</td><td>81.15</td><td>0.844</td></tr>
+            <tr class="ref"><td class="left">PixelDiT-1024</td><td>-</td><td>3.12</td><td>31.16</td><td>207.0</td><td>51.05</td><td>4.98</td><td>-</td><td>-</td><td>83.29</td><td>0.697</td></tr>
+            <tr class="group-start"><td class="sub" colspan="11">Staged generation</td></tr>
+            <tr><td class="left">MrFlow (FLUX.1-dev)</td><td>-</td><td>3.02</td><td>23.21</td><td>200.2</td><td>44.86</td><td>5.43</td><td>1.68</td><td>33.55</td><td>81.03</td><td>0.643</td></tr>
+            <tr><td class="left">HiFlow (FLUX.1-dev)</td><td>-</td><td>17.97</td><td>22.95</td><td>188.0</td><td class="second">41.62</td><td class="best">4.37</td><td>2.72</td><td>25.26</td><td>82.39</td><td>0.622</td></tr>
+            <tr class="group-start"><td class="sub" colspan="11">Preview from the same model (FLUX.1-dev, 1024&sup2;, 50 steps)</td></tr>
+            <tr><td class="left">Two resolutions (512&sup2;, then 1024&sup2;)</td><td>-</td><td>32.96</td><td>22.48</td><td>187.0</td><td>44.15</td><td>4.78</td><td>5.58</td><td>15.60</td><td>83.92</td><td>0.676</td></tr>
+            <tr><td class="left">Fewer steps (20, then 50)</td><td>-</td><td>34.75</td><td>22.48</td><td>187.0</td><td>44.15</td><td>4.78</td><td>4.31</td><td>17.13</td><td>83.92</td><td>0.676</td></tr>
+            <tr><td class="left">Intermediate estimate (step 20 of 50)</td><td>-</td><td>24.91</td><td>22.48</td><td>187.0</td><td>44.15</td><td>4.78</td><td>16.76</td><td>23.48</td><td>83.92</td><td>0.676</td></tr>
+            <tr class="group-start"><td class="sub" colspan="11">Post-hoc super-resolution of DeCo@512</td></tr>
+            <tr><td class="left">Real-ESRGAN</td><td>-</td><td class="best">1.20</td><td>20.50</td><td>170.7</td><td>50.43</td><td>5.79</td><td>0.99</td><td class="second">35.20</td><td>81.89</td><td>0.809</td></tr>
+            <tr><td class="left">OSEDiff</td><td>-</td><td>1.75</td><td class="second">15.92</td><td class="second">156.8</td><td>48.56</td><td>5.23</td><td>3.09</td><td>27.72</td><td>81.00</td><td>0.809</td></tr>
+            <tr><td class="left">PiSA-SR</td><td>-</td><td class="second">1.58</td><td>16.05</td><td>157.4</td><td>48.19</td><td>5.18</td><td>3.03</td><td>29.15</td><td>81.26</td><td>0.816</td></tr>
+            <tr><td class="left">ODTSR</td><td>-</td><td>5.70</td><td>19.00</td><td>160.1</td><td>52.89</td><td>5.22</td><td>3.46</td><td>28.71</td><td>81.48</td><td>0.812</td></tr>
+            <tr><td class="left">SeedVR2-3B</td><td>-</td><td>2.51</td><td>19.34</td><td>168.5</td><td>48.96</td><td>5.01</td><td>2.43</td><td>30.24</td><td>81.93</td><td>0.817</td></tr>
+            <tr><td class="left">Inf-DiT</td><td>-</td><td>51.70</td><td>19.40</td><td>165.3</td><td>41.64</td><td>4.87</td><td class="best">0.48</td><td>33.94</td><td>82.21</td><td>0.821</td></tr>
+            <tr class="ours group-start"><td class="left"><b>PixelPrism (Ours)</b></td><td>81.6</td><td>1.89</td><td class="best">14.40</td><td class="best">127.9</td><td class="best">39.38</td><td class="second">4.43</td><td class="second">0.91</td><td class="best">36.99</td><td>81.98</td><td>0.818</td></tr>
+            <tr class="ours"><td class="left">PixelPrism<sub>13</sub></td><td>81.6</td><td>1.50</td><td>15.74</td><td>131.8</td><td>41.13</td><td>4.68</td><td>0.47</td><td>39.86</td><td>81.88</td><td>0.822</td></tr>
+            <tr class="ours"><td class="left">PixelPrism<sub>7</sub></td><td>81.6</td><td>1.33</td><td>16.89</td><td>138.1</td><td>42.86</td><td>5.23</td><td>0.30</td><td>41.45</td><td>81.93</td><td>0.826</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="figure breakout">
+      <img src="./static/images/compare_deco.jpg" alt="Four DeCo versus PixelPrism pairs (a lion, a girl with a teddy bear next to a man with a backpack, a surfboard on sand, an elephant) with 4x zoom-ins showing added fur, plush, sand and skin texture.">
+      <span class="caption"><b>Figure 3.</b> <b>PixelPrism adds fine texture to DeCo's image and keeps its composition.</b> DeCo: its 512&sup2; sample, upsampled bilinearly to 1024&sup2;. Ours: the 1024&sup2; image of the same sampling run. Zooms: 4&times;, at the red and blue boxes.</span>
+    </div>
+
+    <div class="content has-text-justified">
+      <p>
+        <b>A faster setting.</b> The base fixes the semantic structure in the first steps of the loop without any help from the prism branch, so the prism branch can join later. Running the base alone for the first 12 or 18 of the 25 steps and the prism branch only on the remaining steps (PixelPrism<sub>13</sub> and PixelPrism<sub>7</sub>) leaves the 512&sup2; image unchanged. At 1.50&nbsp;s per image, PixelPrism<sub>13</sub> is faster than every diffusion-based super-resolution model and has a lower patch FID than all six.
+      </p>
+    </div>
+
+    <!-- ---------- Training cost ---------- -->
+    <h2 class="title is-4">Efficient Training</h2>
+    <div class="columns is-vcentered">
+      <div class="column">
+        <div class="content has-text-justified">
+          <p>
+            The coarse branch can be any off-the-shelf pixel diffusion model kept frozen, and only the prism branch is trained: on DeCo this takes 82 H100-hours. To compare without a pretrained base, we train both branches from random initialization, first DeCo at 512&sup2; and then the prism branch on the frozen result, against the same network trained directly at 1024&sup2;. PixelPrism has the lower held-out loss at every checkpoint of equal compute and reaches the final loss of direct training with <b>1.4&times; less compute</b>. At low noise, where the detail is decided, the gap is far larger.
+          </p>
+        </div>
+      </div>
+      <div class="column">
+        <div class="figure" style="margin: 0 auto;">
+          <img src="./static/images/convergence.svg" alt="Held-out loss at 1024 squared against training compute in H100 GPU-hours: PixelPrism (stage 1 base, then stage 2 prism branch) stays below direct training at all noise levels, and drops far below it at low noise once the prism branch is trained.">
+          <span class="caption"><b>Figure 4.</b> <b>PixelPrism converges faster than direct training at 1024&sup2;.</b> Held-out loss against training compute, with both models trained from random initialization. (a) All noise levels; the bars give how much lower the loss of PixelPrism is at equal compute. (b) Low noise, where the detail is decided.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- Other bases + higher res ---------- -->
+    <h2 class="title is-4">Other Bases and Higher Resolutions</h2>
+    <div class="columns is-vcentered">
+      <div class="column">
+        <div class="content has-text-justified">
+          <p>
+            The same design improves every pixel base we tried, DeCo, PixelGen, PixelDiT, PRX-Pixel and a 3B in-house pixel DiT: it adds more detail than bilinear upsampling and Real-ESRGAN, and its output stays within 35 to 42&nbsp;dB of the base's image, while prompt alignment stays at the base's level.
+          </p>
+          <p>
+            The speed-up over sampling the base directly grows with the output size, because direct sampling quadruples the tokens with every doubling of the side, while PixelPrism runs only the prism branch at the output size. On PRX-Pixel, PixelPrism reaches 2048&sup2; <b>6.2&times; faster</b> with less than half the memory, and 4096&sup2; <b>7.3&times; faster</b> by applying the same prism branch twice. Direct sampling also breaks at these sizes: DeCo and PixelDiT give no usable 2048&sup2; image, and PRX-Pixel repeats subjects at 2048&sup2; and breaks down at 4096&sup2;.
+          </p>
+        </div>
+      </div>
+      <div class="column">
+        <div class="figure" style="margin: 0 auto; max-width: 92%;">
+          <img src="./static/images/speed.svg" alt="Bar charts of time per image: on DeCo, 1.9 s vs 3.9 s at 1024 squared (2.1x) and 4.7 s vs 19.9 s at 2048 squared (4.3x); on PRX-Pixel, 23.2 s vs 144 s at 2048 squared (6.2x) and 160 s vs 1163 s at 4096 squared (7.3x). A scatter plot of time versus pFID at 1024 squared shows PixelPrism in the lower-left corner.">
+          <span class="caption"><b>Figure 5.</b> <b>PixelPrism is faster at every size, and no faster method gives more detail.</b> (a, b) Time per image when the base is sampled directly at the target size (gray, hatched where its sample breaks) and with PixelPrism on that base (blue). (c) Time against pFID<sub>photo</sub> at 1024&sup2; for the methods of Table 1. A100, batch 1.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap breakout">
+      <p class="table-caption"><b>Table 2.</b> Other bases and higher resolutions, on 1,000 prompts randomly sampled from G10k (scores are not comparable with Table 1). In each block, the first row is the base's own sample, which serves as the preview, and the second is the base sampled directly at the output size, which generates a different image. On the latent bases, the preview is the first stage of DemoFusion's or HiFlow's own run. The 4096&sup2; outputs apply the prism branch twice, and the second pass keeps the fidelity of the first. n/a: no usable image; -: not applicable or not measured. pFD<sub>photo</sub>: DINOv2 distance of the same crops. <span style="color:#9a9a9a;">Gray</span>: references, not ranked. <b>Bold</b>: best in each block; the blocks on latent bases compare only the fidelity to the preview. Time: A100, batch 1.</p>
+      <div class="columns">
+        <div class="column">
+          <div class="table-container">
+            <table class="table results is-fullwidth">
+              <thead><tr><th class="left">Method</th><th>Time (s) &darr;</th><th>pFID<sub>photo</sub> &darr;</th><th>pFD<sub>photo</sub> &darr;</th><th>Cons. (dB) &uarr;</th></tr></thead>
+              <tbody>
+                <tr><td class="sub" colspan="5">DeCo (512&sup2;) &rarr; 2048&sup2;</td></tr>
+                <tr class="ref"><td class="left">DeCo@512 + bilinear</td><td>1.12</td><td>70.12</td><td>530.8</td><td>42.11</td></tr>
+                <tr class="ref"><td class="left">DeCo@2048, direct</td><td>19.86</td><td>n/a</td><td>n/a</td><td>-</td></tr>
+                <tr><td class="left">Real-ESRGAN</td><td class="best">1.43</td><td>72.73</td><td>588.8</td><td>35.18</td></tr>
+                <tr class="ours"><td class="left"><b>PixelPrism</b></td><td>4.67</td><td class="best">47.94</td><td class="best">464.0</td><td class="best">38.67</td></tr>
+                <tr class="group-start"><td class="sub" colspan="5">PixelGen (512&sup2;) &rarr; 1024&sup2;</td></tr>
+                <tr class="ref"><td class="left">PixelGen@512 + bilinear</td><td>0.96</td><td>55.84</td><td>609.3</td><td>41.33</td></tr>
+                <tr class="ref"><td class="left">PixelGen@1024, direct</td><td>3.10</td><td>49.44</td><td>621.9</td><td>-</td></tr>
+                <tr><td class="left">Real-ESRGAN</td><td class="best">1.04</td><td>51.52</td><td>612.8</td><td>35.12</td></tr>
+                <tr class="ours"><td class="left"><b>PixelPrism</b></td><td>1.70</td><td class="best">45.28</td><td class="best">580.3</td><td class="best">35.18</td></tr>
+                <tr class="group-start"><td class="sub" colspan="5">PixelDiT (1024&sup2;) &rarr; 2048&sup2;</td></tr>
+                <tr class="ref"><td class="left">PixelDiT@1024 + bilinear</td><td>3.12</td><td>69.52</td><td>480.7</td><td>36.57</td></tr>
+                <tr class="ref"><td class="left">PixelDiT@2048, direct</td><td>16.65</td><td>n/a</td><td>n/a</td><td>-</td></tr>
+                <tr><td class="left">Real-ESRGAN</td><td class="best">3.46</td><td>71.02</td><td>549.9</td><td>32.45</td></tr>
+                <tr class="ours"><td class="left"><b>PixelPrism</b></td><td>9.79</td><td class="best">64.38</td><td class="best">472.8</td><td class="best">39.81</td></tr>
+                <tr class="group-start"><td class="sub" colspan="5">In-house base (512&sup2;) &rarr; 2048&sup2;</td></tr>
+                <tr class="ref"><td class="left">In-house@512 + bilinear</td><td>6.48</td><td>82.63</td><td>562.3</td><td>38.39</td></tr>
+                <tr class="ref"><td class="left">In-house@2048, direct</td><td>108.33</td><td>90.94</td><td>741.3</td><td>-</td></tr>
+                <tr><td class="left">Real-ESRGAN</td><td class="best">6.80</td><td>79.61</td><td>653.9</td><td>34.75</td></tr>
+                <tr class="ours"><td class="left"><b>PixelPrism</b></td><td>13.99</td><td class="best">60.63</td><td class="best">532.1</td><td class="best">42.37</td></tr>
+                <tr class="group-start"><td class="sub" colspan="5">PRX-Pixel (1024&sup2;) &rarr; 2048&sup2;</td></tr>
+                <tr class="ref"><td class="left">PRX-Pixel@1024 + bilinear</td><td>19.28</td><td>57.66</td><td>563.4</td><td>41.32</td></tr>
+                <tr class="ref"><td class="left">PRX-Pixel@2048, direct</td><td>143.95</td><td>45.24</td><td>568.1</td><td>-</td></tr>
+                <tr><td class="left">Real-ESRGAN</td><td class="best">19.61</td><td>55.63</td><td>593.0</td><td>33.86</td></tr>
+                <tr class="ours"><td class="left"><b>PixelPrism</b></td><td>23.23</td><td class="best">52.25</td><td class="best">558.2</td><td class="best">38.85</td></tr>
+                <tr class="group-start"><td class="sub" colspan="5">PRX-Pixel (1024&sup2;) &rarr; 4096&sup2;</td></tr>
+                <tr class="ref"><td class="left">PRX-Pixel@1024 + bilinear</td><td>19.28</td><td>68.94</td><td>584.5</td><td>41.34</td></tr>
+                <tr class="ref"><td class="left">PRX-Pixel@4096, direct</td><td>1163.11</td><td>n/a</td><td>n/a</td><td>-</td></tr>
+                <tr><td class="left">Real-ESRGAN</td><td class="best">20.55</td><td>70.20</td><td>629.5</td><td>33.33</td></tr>
+                <tr class="ours"><td class="left"><b>PixelPrism</b></td><td>160.42</td><td class="best">65.25</td><td class="best">584.2</td><td class="best">38.85</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="column">
+          <div class="table-container">
+            <table class="table results is-fullwidth">
+              <thead><tr><th class="left">Method</th><th>Time (s) &darr;</th><th>pFID<sub>photo</sub> &darr;</th><th>pFD<sub>photo</sub> &darr;</th><th>Cons. (dB) &uarr;</th></tr></thead>
+              <tbody>
+                <tr><td class="sub" colspan="5">SDXL (1024&sup2;, latent) &rarr; 2048&sup2;</td></tr>
+                <tr class="ref"><td class="left">SDXL@1024 + bilinear</td><td>6.05</td><td>61.28</td><td>504.2</td><td>39.98</td></tr>
+                <tr class="ref"><td class="left">SDXL@2048, direct</td><td>33.80</td><td>53.64</td><td>564.3</td><td>-</td></tr>
+                <tr><td class="left">Real-ESRGAN</td><td>6.38</td><td>61.09</td><td>547.8</td><td class="best">34.81</td></tr>
+                <tr><td class="left">DemoFusion</td><td>73.99</td><td>42.61</td><td>453.3</td><td>21.45</td></tr>
+                <tr><td class="left">DiffuseHigh</td><td>40.13</td><td>44.61</td><td>479.7</td><td>24.91</td></tr>
+                <tr class="group-start"><td class="sub" colspan="5">SDXL (1024&sup2;, latent) &rarr; 4096&sup2;</td></tr>
+                <tr class="ref"><td class="left">SDXL@1024 + bilinear</td><td>6.05</td><td>72.46</td><td>513.0</td><td>40.51</td></tr>
+                <tr class="ref"><td class="left">SDXL@4096, direct</td><td>-</td><td>n/a</td><td>n/a</td><td>-</td></tr>
+                <tr><td class="left">Real-ESRGAN</td><td>7.32</td><td>76.58</td><td>623.0</td><td class="best">35.25</td></tr>
+                <tr><td class="left">DemoFusion</td><td>664.0</td><td>53.76</td><td>497.2</td><td>20.51</td></tr>
+                <tr><td class="left">DiffuseHigh</td><td>239.80</td><td>52.06</td><td>466.5</td><td>25.34</td></tr>
+                <tr class="group-start"><td class="sub" colspan="5">FLUX.1-dev (1024&sup2;, latent) &rarr; 2048&sup2;</td></tr>
+                <tr class="ref"><td class="left">FLUX.1-dev@1024 + bilinear</td><td>15.80</td><td>62.13</td><td>565.8</td><td>40.14</td></tr>
+                <tr class="ref"><td class="left">FLUX.1-dev@2048, direct</td><td>124.23</td><td>58.43</td><td>605.1</td><td>-</td></tr>
+                <tr><td class="left">Real-ESRGAN</td><td>16.13</td><td>62.75</td><td>626.8</td><td class="best">35.15</td></tr>
+                <tr><td class="left">HiFlow</td><td>81.71</td><td>52.01</td><td>581.9</td><td>24.99</td></tr>
+                <tr class="group-start"><td class="sub" colspan="5">FLUX.1-dev (1024&sup2;, latent) &rarr; 4096&sup2;</td></tr>
+                <tr class="ref"><td class="left">FLUX.1-dev@1024 + bilinear</td><td>15.80</td><td>70.86</td><td>519.0</td><td>40.16</td></tr>
+                <tr class="ref"><td class="left">FLUX.1-dev@4096, direct</td><td>-</td><td>n/a</td><td>n/a</td><td>-</td></tr>
+                <tr><td class="left">Real-ESRGAN</td><td>17.07</td><td>72.43</td><td>638.4</td><td class="best">35.19</td></tr>
+                <tr><td class="left">HiFlow</td><td>335.98</td><td>59.88</td><td>594.9</td><td>24.34</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- Preview ---------- -->
+    <h2 class="title is-4">A Preview You Can Trust</h2>
+    <div class="content has-text-justified">
+      <p>
+        The first row of each block in Table 2 is the image a user sees first: the base's own sample, at the base's own cost. PixelPrism delivers the full 2048&sup2; image a few seconds later and matches this preview to more than 38&nbsp;dB, and a second pass of the prism branch reaches 4096&sup2; at the same 38.85&nbsp;dB. A model's own previews do not meet both requirements: a low-resolution run, a short run and an intermediate estimate of FLUX.1-dev each cost 25 to 35&nbsp;s per image and stay below 24&nbsp;dB from the final image. DemoFusion also shows a 1024&sup2; preview, but it then re-noises and regenerates the image: its 2048&sup2; output is only 21.45&nbsp;dB from the preview, below 25&nbsp;dB for 91% of the prompts, and arrives 68&nbsp;s later.
+      </p>
+    </div>
+
+    <div class="figure breakout">
+      <img src="./static/images/compare_demofusion.jpg" alt="DemoFusion preview and output next to PixelPrism preview and output for a plush toy on a chair and two decorated coffee cups; DemoFusion redraws the chair and the figures on the cups, PixelPrism keeps them.">
+      <span class="caption"><b>Figure 6.</b> <b>PixelPrism keeps its preview, while DemoFusion changes it.</b> Each method with its own preview and output: DemoFusion on SDXL from 1024&sup2; to 2048&sup2;, and PixelPrism on DeCo from 512&sup2; to 1024&sup2;. DemoFusion redraws the back and the seat of the chair and the figures on the cups; PixelPrism keeps the content of its preview and adds detail to it.</span>
+    </div>
+
+    <!-- ---------- Ablations ---------- -->
+    <h2 class="title is-4">Ablations</h2>
+    <div class="content has-text-justified">
+      <ul>
+        <li><b>One loop with matched times is needed.</b> Running the base on the high-resolution time grid instead of its own makes the coarse image drift, and consistency falls from 36.93 to 19.02&nbsp;dB. Finishing the 512&sup2; sample first and then re-noising it doubles the network calls and gives the highest pFID<sub>4o</sub>, because the prism branch then starts from a finished image, as super-resolution does.</li>
+        <li><b>The prism branch reads the base's tokens with pixel blocks.</b> Reading only the base's coarse pixels instead of its tokens raises both patch FIDs, and pixel-transformer blocks beat DiT blocks of matched size.</li>
+        <li><b>4&times;4 elements balance detail and cost.</b> 2&times;2 elements give a slightly lower pFID<sub>4o</sub> but take 1.8&times; the sampling time and train 3.2&times; slower; 16&times;16 elements are the fastest but add the least detail.</li>
+        <li><b>LR blur adds detail</b> to the softer images the base samples, and <b>the residual is left unguided</b>: full CFG on the residual nearly doubles the overshoot around edges and slows sampling.</li>
+      </ul>
+    </div>
+
+    <div class="table-wrap">
+      <p class="table-caption"><b>Table 3.</b> Design of the prism branch, from 512&sup2; to 1024&sup2; on DeCo, 1,000 G10k prompts. Train: single-GPU training throughput in img/s. Time: s/img, batch 1. The two block types are compared in one setting, with single-pixel elements and \(w_R = 4\), so only the block differs. Shaded: PixelPrism, the model of Table 1.</p>
+      <div class="table-container">
+        <table class="table results is-fullwidth">
+          <thead>
+            <tr><th class="left">Variant</th><th>Params (M)</th><th>Train &uarr;</th><th>Time (s) &darr;</th><th>pFID<sub>4o</sub> &darr;</th><th>pFID<sub>photo</sub> &darr;</th><th>NIQE &darr;</th><th>Cons. &uarr;</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="sub" colspan="8">Element size</td></tr>
+            <tr><td class="left">2&times;2</td><td>854.6</td><td>4.9</td><td>3.47</td><td>23.96</td><td>48.97</td><td>4.33</td><td>36.03</td></tr>
+            <tr class="ours"><td class="left"><b>4&times;4 (PixelPrism)</b></td><td>250.3</td><td>15.5</td><td>1.89</td><td>24.30</td><td>49.60</td><td>4.47</td><td>36.93</td></tr>
+            <tr><td class="left">8&times;8</td><td>99.3</td><td>28.8</td><td>1.50</td><td>25.45</td><td>49.00</td><td>4.57</td><td>38.26</td></tr>
+            <tr><td class="left">16&times;16</td><td>61.8</td><td>34.8</td><td>1.42</td><td>28.03</td><td>48.91</td><td>4.60</td><td>39.55</td></tr>
+            <tr><td class="sub" colspan="8">Training input</td></tr>
+            <tr><td class="left">No LR blur</td><td>250.3</td><td>15.5</td><td>1.89</td><td>25.62</td><td>51.01</td><td>4.80</td><td>38.53</td></tr>
+            <tr><td class="sub" colspan="8">Condition</td></tr>
+            <tr><td class="left">Pixels only, no base tokens</td><td>251.4</td><td>15.5</td><td>1.90</td><td>25.88</td><td>50.20</td><td>4.52</td><td>38.20</td></tr>
+            <tr><td class="sub" colspan="8">Block type (single-pixel elements)</td></tr>
+            <tr><td class="left">PiT blocks</td><td>247.3</td><td>11.6</td><td>2.60</td><td>25.88</td><td>48.93</td><td>5.02</td><td>37.90</td></tr>
+            <tr><td class="left">DiT blocks, matched size</td><td>233.5</td><td>-</td><td>1.87</td><td>28.03</td><td>49.34</td><td>5.22</td><td>38.88</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <p class="table-caption"><b>Table 4.</b> Sampling and timestep matching, with the prism branch and prompt subset of Table 3. Overshoot: RMS overshoot around strong edges beyond the local range of the coarse image, in gray levels. With \(w_R = 1\) the unconditional residual has weight 0, so the prism branch runs once per step. <sup>&Dagger;</sup>The coarse image itself drifts in structure. <sup>*</sup>Block means fixed to the 512&sup2; image by construction. Shaded: PixelPrism.</p>
+      <div class="table-container">
+        <table class="table results is-fullwidth">
+          <thead>
+            <tr><th class="left">Sampler</th><th>NFE</th><th>Time (s) &darr;</th><th>pFID<sub>4o</sub> &darr;</th><th>pFID<sub>photo</sub> &darr;</th><th>NIQE &darr;</th><th>Cons. &uarr;</th><th>Overshoot &darr;</th></tr>
+          </thead>
+          <tbody>
+            <tr class="ours"><td class="left"><b>PixelPrism: native grid, one loop</b></td><td>50</td><td>1.89</td><td>24.30</td><td>49.60</td><td>4.47</td><td>36.93</td><td>2.81</td></tr>
+            <tr><td class="sub" colspan="8">Timestep matching</td></tr>
+            <tr><td class="left">HR time grid</td><td>50</td><td>1.89</td><td>24.70</td><td>48.17</td><td>4.67</td><td>19.02<sup>&Dagger;</sup></td><td>2.83</td></tr>
+            <tr><td class="left">Two passes: 512&sup2;, then re-noise</td><td>100</td><td>2.92</td><td>31.61</td><td>52.83</td><td>5.21</td><td>57.44<sup>*</sup></td><td>1.84</td></tr>
+            <tr><td class="left">Independent LR noise in training</td><td>50</td><td>1.89</td><td>26.53</td><td>50.56</td><td>4.79</td><td>36.35</td><td>2.30</td></tr>
+            <tr><td class="sub" colspan="8">Guidance of the residual</td></tr>
+            <tr><td class="left">\(w_R = 4\) (full CFG)</td><td>50</td><td>2.43</td><td>23.76</td><td>48.09</td><td>4.46</td><td>33.68</td><td>5.33</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============================== BibTeX ============================== -->
+<section class="section" id="bibtex">
+  <div class="container is-max-desktop content">
+    <h2 class="title">BibTeX</h2>
+    <div class="bibtex-wrap">
+      <button class="button is-small is-light copy-btn" type="button" id="copy-bibtex">
+        <span class="icon is-small"><i class="far fa-copy"></i></span>
+        <span class="copy-label">Copy</span>
+      </button>
+<pre><code id="bibtex-code">@article{yang2026pixelprism,
+  title   = {PixelPrism: Efficient High-Res Pixel Diffusion with High-Fidelity Preview},
+  author  = {Yang, Lehan and Zheng, Haitian and Zhang, Zhifei and Lin, Daniel and
+             Hu, Yiwei and Lin, Xin and Lin, Zhe and Li, Sheng},
+  journal = {arXiv preprint arXiv:2612.27478},
+  year    = {2026}
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="columns is-centered">
+    <div class="column is-8">
+      <div class="content has-text-centered">
+        <p>
+          This website is licensed under a <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/">Creative Commons Attribution-ShareAlike 4.0 International License</a>.
+        </p>
+        <p>
+          Website adapted from the <a href="https://nerfies.github.io">Nerfies</a> and <a href="https://bio.lehanyang.info/PixelDense/">PixelDense</a> project pages.
+        </p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Click a figure to open it at full resolution (useful on phones).
+  document.querySelectorAll('.figure img').forEach(function (img) {
+    var link = document.createElement('a');
+    link.href = img.getAttribute('src');
+    link.target = '_blank';
+    img.parentNode.insertBefore(link, img);
+    link.appendChild(img);
+  });
+
+  (function () {
+    var btn = document.getElementById('copy-bibtex');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var text = document.getElementById('bibtex-code').innerText;
+      var label = btn.querySelector('.copy-label');
+      var done = function () {
+        label.textContent = 'Copied!';
+        setTimeout(function () { label.textContent = 'Copy'; }, 1500);
+      };
+      var fallback = function () {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) {}
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else {
+        fallback();
+      }
+    });
+  })();
+</script>
+
+</body>
+</html>
